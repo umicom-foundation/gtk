@@ -264,7 +264,27 @@ gtk_gst_media_file_destroy_play (GtkGstMediaFile *self)
   gst_play_stop (self->play);
   g_object_unref (self->play);
   g_object_unref (self->playbin);
+  /* UmicomGTK downstream candidate, 2026-12-07:
+   *
+   * A player can be destroyed before the source-setup callback has assigned
+   * self->src (for example, when a newly opened media item is closed promptly).
+   * The original unconditional unref below then receives NULL and reports a
+   * GObject critical. It also leaves a stale pointer after releasing a source.
+   *
+   * Preserve the previous statement for source comparison and use the
+   * null-safe GLib ownership helper instead. g_clear_object() releases the
+   * same owned reference when it exists and resets self->src to NULL; when
+   * no source has been assigned it performs no unref. Player stop ordering,
+   * signal disconnection and the other ownership rules remain unchanged.
+   *
+   * This is a downstream cleanup candidate, not a claim of upstream approval
+   * or of a general fix for concurrent GStreamer callbacks. Qualify it with
+   * Windows playback/open-close tests before publishing an UmicomGTK runtime.
+   */
+#if 0 /* Retained original logic: unconditional release of the source. */
   g_object_unref (self->src);
+#endif
+  g_clear_object (&self->src);
   self->play = NULL;
 }
 
