@@ -1,0 +1,59 @@
+{
+  "schema": "umicom.gtk.downstream-policy",
+  "document_kind": "descriptive-policy",
+  "project": "UmicomGTK",
+  "author": "Sammy Hegab",
+  "organisation": "Umicom Foundation",
+  "reviewed_date": "2026-12-08",
+  "status": "proposed-downstream-repository",
+  "policy_document": "docs/umicom/downstream-policy.md",
+  "upstream": {
+    "project": "GTK",
+    "repository_url": "https://gitlab.gnome.org/GNOME/gtk.git",
+    "mirror_url": "https://github.com/GNOME/gtk.git",
+    "version": "4.24.2",
+    "baseline_commit": "2938ffc815387baf7c7894dfe6e345fa35761eaf",
+    "remote_role": "fetch-and-review"
+  },
+  "downstream": {
+    "intended_repository": "umicom-foundation/UmicomGTK",
+    "intended_origin_url": "https://github.com/umicom-foundation/UmicomGTK.git",
+    "remote_creation_status": "not-established-by-this-document",
+    "seed_commit": "a7c1bbe472d7c05f5412dd0b78bd023e38d71d28",
+    "seed_commit_verification": "verify-in-existing-local-checkout-before-use",
+    "seed_change": "Preserve the existing optional GStreamer media-source cleanup and its explanatory comments.",
+    "source_owner": "selected-committed-UmicomGTK-checkout",
+    "build_revision_policy": "clean-committed-HEAD-recorded-by-full-commit",
+    "framework_override_policy": "do-not-apply-historical-full-file-overrides-to-active-fork-source",
+    "upstream_push_required": false
+  },
+  "workspace": {
+    "example_source_root": "C:/umicom/UmicomGTK/src/gtk",
+    "example_work_root": "C:/umicom/UmicomGTK/out",
+    "source_checkout_mutation_policy": "preserve-existing-files-comments-branches-and-history",
+    "private_runtime_policy": "separate-from-source-and-package-managed-MSYS2"
+  },
+  "native_workflow": {
+    "owner": "Umicom Framework",
+    "implementation_languages": ["C23", "Assembly"],
+    "new_scripting_implementations": false,
+    "existing_upstream_build_tools": ["C11-compatible compiler", "Python 3", "Meson", "Ninja"],
+    "upstream_build_dependency_removal": "separate-port-not-established-by-native-controller",
+    "receipt_policy": "record-actual-source-tools-options-dependencies-status-and-artifact-hashes"
+  },
+  "compatibility": {
+    "initial_policy": "preserve-GTK4-public-API-and-ABI",
+    "pkg_config_name": "gtk4",
+    "windows_dll_name": "libgtk-4-1.dll",
+    "extensions": "distinct-Umicom-API-names-and-explicit-capability-requirements",
+    "deployment": "one-coherent-GTK-stack-per-application-process",
+    "version_alone_proves_downstream_identity": false
+  },
+  "distribution": {
+    "source": "complete-corresponding-modified-library-source",
+    "notices": "preserve-upstream-COPYING-and-all-applicable-file-and-dependency-licences",
+    "gtk_readme_licence": "LGPL-2.1-or-later-with-separately-licensed-components",
+    "runtime_artifact_location": "release-output-not-source-build-tree",
+    "release_qualification": "requires-build-test-runtime-and-package-evidence"
+  }
+}
