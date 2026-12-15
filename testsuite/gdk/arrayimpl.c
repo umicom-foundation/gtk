@@ -1,4 +1,17 @@
-/*
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: testsuite/gdk/arrayimpl.c
+ *
+ * PURPOSE:
+ *   Exercise the storage, size and ownership rules of each GDK array variant.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (guarded storage checks)
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *
  * Copyright © 2020 Benjamin Otte
  *
  * This library is free software; you can redistribute it and/or
@@ -118,6 +131,13 @@ gdk_array(test_steal) (void)
   data = gdk_array(steal) (&v);
 #if defined(GDK_ARRAY_NULL_TERMINATED) && defined(GDK_ARRAY_PREALLOC)
   g_assert_nonnull (data);
+  /* A test process can make assertions nonfatal. Keep the failure above
+   * and stop before dereferencing missing storage in that mode. */
+  if (data == NULL)
+    {
+      gdk_array(clear) (&v);
+      return;
+    }
   g_assert_cmpint (data[0], ==, 0);
   g_free (data);
 #else
@@ -133,6 +153,12 @@ gdk_array(test_steal) (void)
 
   data = gdk_array(steal) (&v);
   g_assert_nonnull (data);
+  /* A missing allocation also invalidates every element check below. */
+  if (data == NULL)
+    {
+      gdk_array(clear) (&v);
+      return;
+    }
   for (i = 0; i < 1000; i++)
     g_assert_cmpint (data[i], ==, (int) i);
 #ifdef GDK_ARRAY_NULL_TERMINATED
@@ -155,6 +181,13 @@ gdk_array(test_steal) (void)
   data = gdk_array(steal) (&v);
 #ifdef GDK_ARRAY_NULL_TERMINATED
   g_assert_nonnull (data);
+  /* An emptied terminated array must still return its terminator. Keep
+   * the failed assertion observable without following it with a crash. */
+  if (data == NULL)
+    {
+      gdk_array(clear) (&v);
+      return;
+    }
   g_assert_cmpint (data[0], ==, 0);
   g_free (data);
 #else

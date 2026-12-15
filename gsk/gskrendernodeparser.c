@@ -1,4 +1,17 @@
-/*
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gsk/gskrendernodeparser.c
+ *
+ * PURPOSE:
+ *   Parse and serialize render nodes, including their embedded font resources.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (embedded font map integration)
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *
  * Copyright © 2019 Benjamin Otte
  *                  Timm Bäder
  *
@@ -77,6 +90,7 @@
 #include "gdk/gdkdmabufprivate.h"
 #include "gdk/gdkdmabuffourccprivate.h"
 #include "gdk/gdkdmabuftextureprivate.h"
+#include "gdk/gdkembeddedfontprivate.h"
 #include "gdk/gdkdmabuftexturebuilderprivate.h"
 #include "gdk/gdkmemoryformatprivate.h"
 #include "gdk/gdkmemorytextureprivate.h"
@@ -2083,6 +2097,9 @@ ensure_fontmap (Context *context)
   if (context->fontmap)
     return;
 
+  /* Retain the previous setup for comparison. A Win32 default font map
+   * cannot accept the Fontconfig calls used for embedded node fonts. */
+#if 0
   context->fontmap = pango_cairo_font_map_new ();
 
 #ifdef HAVE_PANGOFT
@@ -2094,6 +2111,12 @@ ensure_fontmap (Context *context)
     FcConfigDestroy (config);
   }
 #endif
+#endif
+
+  /* Only attach temporary font files to a map that can own them. */
+  context->fontmap = gdk_embedded_font_map_new ();
+  if (context->fontmap == NULL)
+    return;
 
   files = g_ptr_array_new_with_free_func (delete_file);
 
@@ -2107,6 +2130,16 @@ add_font_from_file (Context     *context,
                     GError     **error)
 {
   ensure_fontmap (context);
+
+  /* The caller has already written the temporary font. On setup failure
+   * no map owns the file, so release it here and report the parse error. */
+  if (context->fontmap == NULL)
+    {
+      g_remove (path);
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
+                           "Cannot create a private font map for the render node");
+      return FALSE;
+    }
 
   if (pango_font_map_add_font_file (context->fontmap, path, error))
     {

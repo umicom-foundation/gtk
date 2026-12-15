@@ -1,4 +1,17 @@
-/*
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/svg/gtksvgparser.c
+ *
+ * PURPOSE:
+ *   Parse SVG data while respecting the document's resource settings.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (embedded font map integration)
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *
  * Copyright © 2025 Red Hat, Inc
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
@@ -4715,6 +4728,14 @@ gtk_svg_init_from_bytes (GtkSvg *self,
     {
       g_assert (self->fontmap == NULL);
       ensure_fontmap (self);
+      /* A missing map normally selects the desktop fonts in the renderer.
+       * Keep an empty document if isolated resources cannot be provided. */
+      if (self->fontmap == NULL)
+        {
+          self->content = svg_element_new (NULL, SVG_ELEMENT_SVG);
+          gtk_svg_update_error (self, "Cannot create a private SVG font map");
+          return;
+        }
     }
 
   data.svg = self;

@@ -1,4 +1,17 @@
-/*
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/svg/gtksvg.c
+ *
+ * PURPOSE:
+ *   Load SVG documents and manage their paintable resources and fonts.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (embedded font map integration)
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *
  * Copyright © 2025 Red Hat, Inc
  *
  * SPDX-License-Identifier: LGPL-2.1-or-later
@@ -98,6 +111,7 @@
 #endif
 
 #include "gdk/gdkrgbaprivate.h"
+#include "gdk/gdkembeddedfontprivate.h"
 
 #ifdef DEBUG
 extern int64_t time_base;
@@ -516,6 +530,9 @@ ensure_fontmap (GtkSvg *svg)
   if (svg->fontmap)
     return;
 
+  /* Preserve the old lookup for review. A default map may use Win32 even
+   * when this build also includes the Fontconfig backend. */
+#if 0
   svg->fontmap = pango_cairo_font_map_new ();
 
   if ((svg->features & GTK_SVG_SYSTEM_RESOURCES) == 0)
@@ -529,6 +546,16 @@ ensure_fontmap (GtkSvg *svg)
       FcConfigDestroy (config);
 #endif
     }
+#endif
+
+  /* A document that permits system resources keeps its platform loader.
+   * Isolated documents use the same private font setup as render nodes. */
+  if ((svg->features & GTK_SVG_SYSTEM_RESOURCES) == 0)
+    svg->fontmap = gdk_embedded_font_map_new ();
+  else
+    svg->fontmap = pango_cairo_font_map_new ();
+  if (svg->fontmap == NULL)
+    return;
 
   svg->font_files = g_ptr_array_new_with_free_func (delete_file);
 }
@@ -539,6 +566,14 @@ add_font_from_file (GtkSvg      *svg,
                     GError     **error)
 {
   ensure_fontmap (svg);
+
+  /* Let the existing caller remove the temporary file on every error. */
+  if (svg->fontmap == NULL)
+    {
+      g_set_error_literal (error, G_IO_ERROR, G_IO_ERROR_NOT_SUPPORTED,
+                           "Cannot create a font map for the SVG document");
+      return FALSE;
+    }
 
   if (!pango_font_map_add_font_file (svg->fontmap, path, error))
     return FALSE;

@@ -1,4 +1,18 @@
-/* GTK - The GIMP Toolkit
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/gtktextbuffer.c
+ *
+ * PURPOSE:
+ *   Maintain editable text and convert supported Pango attributes into text tags.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Pango attribute compatibility)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * GTK - The GIMP Toolkit
  * gtktextbuffer.c Copyright (C) 2000 Red Hat, Inc.
  *                 Copyright (C) 2004 Nokia Corporation
  *
@@ -4862,6 +4876,11 @@ insert_tags_for_attributes (GtkTextBuffer     *buffer,
           INT_ATTR (font_scale);
           break;
 
+#if PANGO_VERSION_CHECK (1, 59, 0)
+        /* GtkTextTag has no ink-skipping field. Leave that rendering detail
+         * to Pango while still importing the decoration and other tags. */
+        case PANGO_ATTR_SKIP_INK:
+#endif
         case PANGO_ATTR_SHAPE:
         case PANGO_ATTR_ABSOLUTE_SIZE:
         case PANGO_ATTR_GRAVITY:

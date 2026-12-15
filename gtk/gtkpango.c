@@ -1,4 +1,18 @@
-/* gtkpango.c - pango-related utilities
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/gtkpango.c
+ *
+ * PURPOSE:
+ *   Convert GTK builder text attributes into Pango layout attributes.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Pango attribute compatibility)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * gtkpango.c - pango-related utilities
  *
  * Copyright (c) 2010 Red Hat, Inc.
  *
@@ -297,6 +311,14 @@ attribute_from_text (GtkBuilder  *builder,
       if (gtk_builder_value_from_string_type (builder, PANGO_TYPE_FONT_SCALE, value, &val, error))
         attribute = pango_attr_font_scale_new (g_value_get_enum (&val));
       break;
+#if PANGO_VERSION_CHECK (1, 59, 0)
+    /* Keep the enum semantics of none, auto and all when a builder
+     * document specifies how a line should pass through glyph ink. */
+    case PANGO_ATTR_SKIP_INK:
+      if (gtk_builder_value_from_string_type (builder, PANGO_TYPE_SKIP_INK, value, &val, error))
+        attribute = pango_attr_skip_ink_new (g_value_get_enum (&val));
+      break;
+#endif
     case PANGO_ATTR_INVALID:
     default:
       break;

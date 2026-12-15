@@ -1,4 +1,18 @@
-/* GDK - The GIMP Drawing Kit
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gdk/gdksurface.c
+ *
+ * PURPOSE:
+ *   Manage display surfaces, including the creation of child popups.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (popup display validation)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * GDK - The GIMP Drawing Kit
  * Copyright (C) 1995-2007 Peter Mattis, Spencer Kimball,
  * Josh MacDonald, Ryan Lortie
  *
@@ -966,6 +980,11 @@ gdk_surface_new_popup (GdkSurface *parent,
   g_return_val_if_fail (GDK_IS_SURFACE (parent), NULL);
 
   display = gdk_surface_get_display (parent);
+
+  /* The class lookup dereferences its argument. A parent without a
+   * display cannot provide a popup type, even with checks compiled out. */
+  if (display == NULL)
+    return NULL;
 
   surface = g_object_new (GDK_DISPLAY_GET_CLASS (display)->popup_type,
                          "display", display,

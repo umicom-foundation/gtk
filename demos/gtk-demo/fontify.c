@@ -1,3 +1,18 @@
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: demos/gtk-demo/fontify.c
+ *
+ * PURPOSE:
+ *   Translate Pango attributes into the text tags supported by the GTK demo.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Pango attribute compatibility)
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *---------------------------------------------------------------------------*/
+
 #include <errno.h>
 #include <stdio.h>
 #include <stdlib.h>
@@ -297,6 +312,11 @@ insert_tags_for_attributes (GtkTextBuffer     *buffer,
           INT_ATTR (font_scale);
           break;
 
+#if PANGO_VERSION_CHECK (1, 59, 0)
+        /* GtkTextTag has no separate ink-skipping property. Leave that
+         * choice to the renderer while preserving underline and overline. */
+        case PANGO_ATTR_SKIP_INK:
+#endif
         case PANGO_ATTR_SHAPE:
         case PANGO_ATTR_ABSOLUTE_SIZE:
         case PANGO_ATTR_GRAVITY:

@@ -1,3 +1,16 @@
+# Umicom GTK
+# File: demos/gtk-demo/meson.build
+#
+# PURPOSE:
+#   Build the demo application, resources and local settings schema.
+#
+# AUTHOR AND ORGANISATION:
+# Sammy Hegab
+# Umicom Foundation (portable schema target)
+#
+# LICENCE:
+# LGPL-2.1-or-later
+
 # These should be in the order you want them to appear in the
 # demo app, which means alphabetized by demo title, not filename
 demos = files([
@@ -222,7 +235,17 @@ install_data('org.gtk.Demo4.desktop', install_dir: gtk_applicationsdir)
 
 # GSettings
 install_data('org.gtk.Demo4.gschema.xml', install_dir: gtk_schemasdir)
-gnome.compile_schemas()
+# The helper generated a target name from demos/gtk-demo, including a
+# path separator. Retain its original call for review and use a stable name
+# with an explicit schema dependency so Ninja notices schema edits.
+# gnome.compile_schemas()
+custom_target('gtk-demo-settings',
+  input: 'org.gtk.Demo4.gschema.xml',
+  output: 'gschemas.compiled',
+  command: [find_program('glib-compile-schemas', native: true),
+            '--targetdir', meson.current_build_dir(), meson.current_source_dir()],
+  build_by_default: true,
+)
 
 # appdata
 configure_file(

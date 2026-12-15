@@ -1,3 +1,18 @@
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: testsuite/gdk/contentserializer.c
+ *
+ * PURPOSE:
+ *   Check content round trips and the ordered text formats advertised by GTK.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (locale coverage for the GTK test suite)
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *---------------------------------------------------------------------------*/
+
 #include <stdlib.h>
 
 #include <gtk/gtk.h>
@@ -463,6 +478,35 @@ test_custom_format (void)
   g_free (data);
 }
 
+/* Build the expected list independently of the formats returned by GDK.
+ * Strings advertise the locale before plain text. GtkTextBuffer appends it
+ * after plain text. The original two entries remain exact on UTF-8 systems.
+ * Each caller reserves a fourth slot for the terminator and frees the MIME
+ * string after checking the entire ordered vector. */
+static char *
+add_locale_format (const char **expected,
+                   GType        type)
+{
+  const char *charset;
+  char *local;
+
+  if (g_get_charset (&charset))
+    return NULL;
+
+  local = g_strdup_printf ("text/plain;charset=%s", charset);
+  if (type == G_TYPE_STRING)
+    {
+      expected[2] = expected[1];
+      expected[1] = local;
+    }
+  else
+    {
+      g_assert_true (type == GTK_TYPE_TEXT_BUFFER);
+      expected[2] = local;
+    }
+  return local;
+}
+
 static void
 test_serialize_union_string (void)
 {
@@ -472,8 +516,10 @@ test_serialize_union_string (void)
     "text/plain;charset=utf-8",
     "text/plain",
     NULL,
+    NULL,
   };
   const char * const * mime_types;
+  char *local = add_locale_format (expected, G_TYPE_STRING);
 
   builder = gdk_content_formats_builder_new ();
   gdk_content_formats_builder_add_gtype (builder, G_TYPE_STRING);
@@ -483,6 +529,8 @@ test_serialize_union_string (void)
   mime_types = gdk_content_formats_get_mime_types (result, NULL);
 
   g_assert_cmpstrv (mime_types, expected);
+  g_free (local);
+  gdk_content_formats_unref (result);
 }
 
 static void
@@ -494,8 +542,10 @@ test_deserialize_union_string (void)
     "text/plain;charset=utf-8",
     "text/plain",
     NULL,
+    NULL,
   };
   const char * const * mime_types;
+  char *local = add_locale_format (expected, G_TYPE_STRING);
 
   builder = gdk_content_formats_builder_new ();
   gdk_content_formats_builder_add_gtype (builder, G_TYPE_STRING);
@@ -505,6 +555,8 @@ test_deserialize_union_string (void)
   mime_types = gdk_content_formats_get_mime_types (result, NULL);
 
   g_assert_cmpstrv (mime_types, expected);
+  g_free (local);
+  gdk_content_formats_unref (result);
 }
 
 static void
@@ -516,9 +568,11 @@ test_serialize_union_textbuffer (void)
     "text/plain;charset=utf-8",
     "text/plain",
     NULL,
+    NULL,
   };
   const char * const * mime_types;
   GtkTextBuffer *b = gtk_text_buffer_new (NULL); // Just to register serializers
+  char *local = add_locale_format (expected, GTK_TYPE_TEXT_BUFFER);
 
   builder = gdk_content_formats_builder_new ();
   gdk_content_formats_builder_add_gtype (builder, GTK_TYPE_TEXT_BUFFER);
@@ -528,6 +582,8 @@ test_serialize_union_textbuffer (void)
   mime_types = gdk_content_formats_get_mime_types (result, NULL);
 
   g_assert_cmpstrv (mime_types, expected);
+  g_free (local);
+  gdk_content_formats_unref (result);
 
   g_object_unref (b);
 }
@@ -541,9 +597,11 @@ test_deserialize_union_textbuffer (void)
     "text/plain;charset=utf-8",
     "text/plain",
     NULL,
+    NULL,
   };
   const char * const * mime_types;
   GtkTextBuffer *b = gtk_text_buffer_new (NULL);
+  char *local = add_locale_format (expected, GTK_TYPE_TEXT_BUFFER);
 
   builder = gdk_content_formats_builder_new ();
   gdk_content_formats_builder_add_gtype (builder, GTK_TYPE_TEXT_BUFFER);
@@ -553,6 +611,8 @@ test_deserialize_union_textbuffer (void)
   mime_types = gdk_content_formats_get_mime_types (result, NULL);
 
   g_assert_cmpstrv (mime_types, expected);
+  g_free (local);
+  gdk_content_formats_unref (result);
 
   g_object_unref (b);
 }
