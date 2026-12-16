@@ -1,3 +1,18 @@
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gsk/gpu/gskgpunodeprocessor.c
+ *
+ * PURPOSE:
+ *   Translate render nodes into GPU operations and preserve render pass state.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *---------------------------------------------------------------------------*/
+
 #include "config.h"
 
 #include "gskgpunodeprocessorprivate.h"
@@ -3459,7 +3474,12 @@ gsk_gpu_node_processor_add_composite_node (GskGpuRenderPass *self,
                                                          1,
                                                          &mask_rect);
   if (mask_image == NULL)
-    return;
+    {
+      /* An empty or clipped mask draws nothing. Restore the previous
+       * operator before the next sibling uses the same render pass. */
+      gsk_gpu_render_pass_pop_blend (self, &storage);
+      return;
+    }
 
   if (op == GSK_PORTER_DUFF_CLEAR)
     {

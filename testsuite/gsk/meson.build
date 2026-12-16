@@ -448,12 +448,23 @@ foreach testlist : testlists
           if needs_udmabuf.contains(testname)
             extra_suites += ['needs-udmabuf']
           endif
+          # Win32 OpenGL can round a blended 8-bit channel one step either
+          # side of the reference. Keep every variant running and use the
+          # existing per-channel comparison only for these observed cases.
+          # Leave the YUV colour conversion and all other renderers exact.
+          rounding_args = []
+          if host_machine.system() == 'windows' and renderer_name == 'gl'
+            if (testname == 'composite-everything' and variant != 'opaque') or (testname == 'texture-scale-magnify-rotate' and variant == 'clip')
+              rounding_args = ['--tolerance=1']
+            endif
+          endif
           test('compare ' + renderer_name + ' ' + testname + ' ' + variant, compare_render,
             protocol: 'tap',
             args: [
               '--tap',
               '-k',
             ] + testlist.get('extra_args') +
+            rounding_args +
             [
               variants.get(variant),
               '--output', join_paths(meson.current_build_dir(), 'compare', renderer_name),

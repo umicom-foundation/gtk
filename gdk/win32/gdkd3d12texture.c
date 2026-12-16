@@ -1,4 +1,18 @@
-/* gdkd3d12texture.c
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gdk/win32/gdkd3d12texture.c
+ *
+ * PURPOSE:
+ *   Import Windows textures into OpenGL or read back their complete layout.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *
+ * gdkd3d12texture.c
  *
  * Copyright 2024  Red Hat, Inc.
  *
@@ -504,6 +518,18 @@ gdk_d3d12_texture_import_gl (GdkD3D12Texture *self,
     {
       GDK_DEBUG (D3D12, "Not importing %ux%u texture, EXT_external_objects_win32 is not supported",
                  texture->width, texture->height);
+      return 0;
+    }
+
+  /* This import creates just one GL texture. For NV12 the first plane is
+   * luminance and the second carries chroma. A successful GL_R8 import
+   * would silently discard that second plane. Decline before opening any
+   * shared handles so the GPU frame uses the normal upload path, which
+   * reads all subresources through gdk_d3d12_texture_download(). */
+  if (gdk_memory_format_get_n_planes (texture->format) != 1)
+    {
+      GDK_DEBUG (D3D12, "Using the full plane layout for %s",
+                 gdk_memory_format_get_name (texture->format));
       return 0;
     }
 
