@@ -3,15 +3,20 @@
 /* Public domain */
 
 /* COLORS */
+/* Preserve the original palette below for review. The active declarations
+ * expand the old named colours and shade factors into fixed CSS colours.
+ * GTK shade scales HSL saturation and lightness by the same factor. */
 
-@define-color color_base #c8c4c0;
-@define-color color_sel #406080;
-@define-color color_tip #ffffc0;
-@define-color color_dark shade(@color_base, 0.6);
+    /* @define-color color_base #c8c4c0; */
+    /* @define-color color_sel #406080; */
+    /* @define-color color_tip #ffffc0; */
+    /* @define-color color_dark shade(@color_base, 0.6); */
 
 * {
-    background-color: @color_base;
-    border-color: @color_dark;
+    /* background-color: @color_base; */
+    background-color: #c8c4c0;
+    /* border-color: @color_dark; */
+    border-color: hsl(30, 4.0677966%, 46.1176471%);
     border-style: solid;
     color: black;
 }
@@ -25,20 +30,24 @@ image, label, .menuitem {
 }
 
 .tooltip {
-    background-color: @color_tip;
+    /* background-color: @color_tip; */
+    background-color: #ffffc0;
 }
 
 *:disabled {
-    color: @color_dark;
+    /* color: @color_dark; */
+    color: hsl(30, 4.0677966%, 46.1176471%);
 }
 
 *:selected, .menuitem:hover , *:hover {
-    background-color: @color_sel;
+    /* background-color: @color_sel; */
+    background-color: #406080;
     color: white;
 }
 
 GtkCheckButton:selected {
-    background-color: @color_base;
+    /* background-color: @color_base; */
+    background-color: #c8c4c0;
 }
 
 .check:hover, .check:selected, .radio:hover, .radio:selected {
@@ -47,26 +56,32 @@ GtkCheckButton:selected {
 }
 
 .slider, .pane-separator {
-    background-color: alpha(black, 0);
-    color: alpha(black, 0);
+    /* background-color: alpha(black, 0); */
+    background-color: rgba(0, 0, 0, 0);
+    /* color: alpha(black, 0); */
+    color: rgba(0, 0, 0, 0);
 }
 
 /* GRADIENTS */
 
 button, .notebook tab:active, .slider {
-    background-image: linear-gradient(to bottom, shade(@color_base, 1.2), @color_base);
+    /* background-image: linear-gradient(to bottom, shade(@color_base, 1.2), @color_base); */
+    background-image: linear-gradient(to bottom, hsl(30, 8.1355932%, 92.2352941%), #c8c4c0);
 }
 
 button:active, .notebook tab, .trough {
-    background-image: linear-gradient(to bottom, shade(@color_base, 0.8), @color_base);
+    /* background-image: linear-gradient(to bottom, shade(@color_base, 0.8), @color_base); */
+    background-image: linear-gradient(to bottom, hsl(30, 5.4237288%, 61.4901961%), #c8c4c0);
 }
 
 button.vertical, .slider.vertical {
-    background-image: linear-gradient(to right, shade(@color_base, 1.2), @color_base);
+    /* background-image: linear-gradient(to right, shade(@color_base, 1.2), @color_base); */
+    background-image: linear-gradient(to right, hsl(30, 8.1355932%, 92.2352941%), #c8c4c0);
 }
 
 button.vertical:active, .trough.vertical {
-    background-image: linear-gradient(to right, shade(@color_base, 0.8), @color_base);
+    /* background-image: linear-gradient(to right, shade(@color_base, 0.8), @color_base); */
+    background-image: linear-gradient(to right, hsl(30, 5.4237288%, 61.4901961%), #c8c4c0);
 }
 
 column-header > .button {
@@ -74,12 +89,15 @@ column-header > .button {
 }
 
 .progressbar {
-    background-image: linear-gradient(to bottom, shade(@color_sel, 1.2), @color_sel);
-    border-color: shade(@color_sel, 0.7);
+    /* background-image: linear-gradient(to bottom, shade(@color_sel, 1.2), @color_sel); */
+    background-image: linear-gradient(to bottom, hsl(210, 40%, 45.1764706%), #406080);
+    /* border-color: shade(@color_sel, 0.7); */
+    border-color: hsl(210, 23.3333333%, 26.3529412%);
 }
 
 .progressbar.vertical {
-    background-image: linear-gradient(to right, shade(@color_sel, 1.2), @color_sel);
+    /* background-image: linear-gradient(to right, shade(@color_sel, 1.2), @color_sel); */
+    background-image: linear-gradient(to right, hsl(210, 40%, 45.1764706%), #406080);
 }
 
 /* SPACING */

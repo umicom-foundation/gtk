@@ -1,4 +1,6 @@
-run_command = find_program('run-command', dirs: meson.current_source_dir())
+# The shell helper exits before checking the child. Preserve its discovery
+# for review without making a Python interpreter a test prerequisite.
+# run_command = find_program('run-command', dirs: meson.current_source_dir())
 
 builder_tool_tests = [
   { 'name': 'simplify',
@@ -91,9 +93,34 @@ builder_tool_tests = [
   }
 ]
 
+# The original helper decodes subprocess output in the host locale and
+# returns before comparing the references. Use GIO for validation so even
+# a warning with typographic quotes is checked on Windows.
+validate_command = executable('gtk-validate-command', 'validate-command.c',
+                              # The settings check now also inspects the display API.
+                              # Retain the former GIO-only dependency list for review.
+                              # dependencies: [gio_dep], install: false)
+                              dependencies: [gio_dep, libgtk_dep], install: false)
+
 foreach t : builder_tool_tests
   foreach i : t.get('tests')
     inputfile = '@0@/@1@.ui'.format(t.get('inputdir'), i)
+    # Use relative fixture names so diagnostics match the checked-in files.
+    # The existing wrapper below remains the path for the other tool modes.
+    # That historical dispatch is now preserved for review. All modes use GIO.
+    if t.get('name') == 'validate'
+      test('validate ' + i, validate_command,
+           workdir: t.get('inputdir'),
+           args: [get_variable('gtk4_builder_tool'), i,
+                  '@0@.@1@'.format(gtk_major_version, gtk_minor_version)],
+           env: ['GTK_A11Y=test', 'GSETTINGS_BACKEND=memory',
+                 'GDK_DEBUG=default-settings,no-portals', 'LANGUAGE=C', 'LC_ALL=C.UTF-8'],
+           suite: 'tools')
+      continue
+    endif
+    # The previous script printed the expected output, then returned early.
+    # Retain its command and output location for comparison with the native check.
+    if false
     test(t.get('name') + ' ' + i,
          run_command,
          workdir: meson.current_build_dir(),
@@ -110,5 +137,17 @@ foreach t : builder_tool_tests
          ],
          suite: 'tools',
          )
+    endif
+    # Meson passes the full executable path and knows which program to build.
+    tool_target = get_variable('gtk4_builder_tool')
+    if t.get('name') == 'settings'
+      tool_target = get_variable('gtk4_query_settings')
+    endif
+    test(t.get('name') + ' ' + i, validate_command,
+         workdir: t.get('inputdir'),
+         args: [tool_target, i, '@0@.@1@'.format(gtk_major_version, gtk_minor_version), t.get('name')],
+         env: ['GTK_A11Y=test', 'GSETTINGS_BACKEND=memory',
+               'GDK_DEBUG=default-settings,no-portals', 'LANGUAGE=C', 'LC_ALL=C.UTF-8'],
+         suite: 'tools')
   endforeach
 endforeach

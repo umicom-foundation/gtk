@@ -1,4 +1,18 @@
-/* gtkpopcountprivate.h: Private implementation of popcount
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/gtkpopcountprivate.h
+ *
+ * PURPOSE:
+ *   Keep all 64 bits when counting set and trailing bits on Windows.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Windows integration)
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *
+ * gtkpopcountprivate.h: Private implementation of popcount
  *
  * Copyright 2020  GNOME Foundation
  *
@@ -38,7 +52,12 @@ gtk_popcount64 (uint64_t value)
 #elif defined(__GNUC__) || defined(__clang__)
 
 #define gtk_popcount(v) __builtin_popcount (v)
+/* The long overload discards the upper 32 bits on Windows. Keep it
+ * for comparison and use the long long builtin for the full mask. */
+#if 0
 #define gtk_popcount64(v) __builtin_popcountl (v)
+#endif
+#define gtk_popcount64(v) __builtin_popcountll ((unsigned long long) (v))
 
 #else
 
@@ -68,7 +87,12 @@ gtk_popcount64 (uint64_t value)
 #if defined(__GNUC__) || defined(__clang__)
 
 #define gtk_ctz(v) __builtin_ctz(v)
+/* The long overload discards the upper 32 bits on Windows. Keep it
+ * for comparison and use the long long builtin for the full mask. */
+#if 0
 #define gtk_ctz64(v) __builtin_ctzl(v)
+#endif
+#define gtk_ctz64(v) __builtin_ctzll ((unsigned long long) (v))
 
 #else
 

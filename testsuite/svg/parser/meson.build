@@ -135,6 +135,13 @@ test_data = [
 ]
 
 foreach testname : test_data
+  # gtk_test_init selects en_US for the C runtime. Windows Pango also
+  # consults the process language before matching the en-us title. Set
+  # the same language for this one child without changing other tests.
+  metadata_env = []
+  if host_machine.system() == 'windows' and testname == 'metadata2.svg'
+    metadata_env = ['LC_ALL=en_US.UTF-8', 'LANG=en_US.UTF-8', 'LANGUAGE=en_US', 'PANGO_LANGUAGE=en-us']
+  endif
   test('svg parser ' + testname, test_parser,
         args: [ '--tap',
                 '-k',
@@ -142,7 +149,7 @@ foreach testname : test_data
                 join_paths(meson.current_source_dir(), testname),
               ],
         protocol: 'tap',
-        env: [
+        env: metadata_env + [
               'G_TEST_SRCDIR=@0@'.format(meson.current_source_dir()),
               'G_TEST_BUILDDIR=@0@'.format(meson.current_build_dir())
              ],

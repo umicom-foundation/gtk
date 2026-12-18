@@ -1,4 +1,18 @@
-/* GTK - The GIMP Toolkit
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/gtkpaned.c
+ *
+ * PURPOSE:
+ *   Preserve configured split-pane sizing when loading child widgets.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Windows integration)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * GTK - The GIMP Toolkit
  * Copyright (C) 1995-1997 Peter Mattis, Spencer Kimball and Josh MacDonald
  *
  * This library is free software; you can redistribute it and/or
@@ -802,14 +816,24 @@ gtk_paned_buildable_add_child (GtkBuildable *buildable,
       gtk_buildable_child_deprecation_warning (buildable, builder, "start", "start-child");
       gtk_paned_set_start_child (self, GTK_WIDGET (child));
       gtk_paned_set_resize_start_child (self, FALSE);
+      /* gtk_paned_init already enables shrinking. Attaching the start
+       * child must preserve an explicit minimum-size constraint from
+       * the builder. Keep the former unconditional reset for review. */
+#if 0
       gtk_paned_set_shrink_start_child (self, TRUE);
+#endif
     }
   else if (g_strcmp0 (type, "end") == 0)
     {
       gtk_buildable_child_deprecation_warning (buildable, builder, "end", "end-child");
       gtk_paned_set_end_child (self, GTK_WIDGET (child));
       gtk_paned_set_resize_end_child (self, TRUE);
+      /* gtk_paned_init already enables shrinking. Attaching the end
+       * child must preserve an explicit minimum-size constraint from
+       * the builder. Keep the former unconditional reset for review. */
+#if 0
       gtk_paned_set_shrink_end_child (self, TRUE);
+#endif
     }
   else if (type == NULL && GTK_IS_WIDGET (child))
     {
@@ -818,13 +842,23 @@ gtk_paned_buildable_add_child (GtkBuildable *buildable,
         {
           gtk_paned_set_start_child (self, GTK_WIDGET (child));
           gtk_paned_set_resize_start_child (self, FALSE);
+          /* gtk_paned_init already enables shrinking. Attaching the start
+           * child must preserve an explicit minimum-size constraint from
+           * the builder. Keep the former unconditional reset for review. */
+#if 0
           gtk_paned_set_shrink_start_child (self, TRUE);
+#endif
         }
       else if (self->end_child == NULL)
         {
           gtk_paned_set_end_child (self, GTK_WIDGET (child));
           gtk_paned_set_resize_end_child (self, TRUE);
+          /* gtk_paned_init already enables shrinking. Attaching the end
+           * child must preserve an explicit minimum-size constraint from
+           * the builder. Keep the former unconditional reset for review. */
+#if 0
           gtk_paned_set_shrink_end_child (self, TRUE);
+#endif
         }
       else
         g_warning ("GtkPaned only accepts two widgets as children");

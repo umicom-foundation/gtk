@@ -1,4 +1,18 @@
-/*
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: testsuite/gsk/node-parser.c
+ *
+ * PURPOSE:
+ *   Use the bundled reference fonts when parsing render nodes on Windows.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Windows integration)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ *
  * Copyright (C) 2011 Red Hat Inc.
  *
  * Author:
@@ -276,6 +290,21 @@ int
 main (int argc, char **argv)
 {
   gboolean success;
+
+#if defined(G_OS_WIN32) && defined(HAVE_PANGOFT)
+  /* The Meson fixture supplies a private fonts.conf and Cantarell. The
+   * native Windows map ignores that file and substitutes system glyphs.
+   * Select FreeType only in this test process, before GTK caches a map.
+   * Preserve the normal backend for manual runs without a fixture. */
+  if (g_getenv ("FONTCONFIG_FILE") != NULL)
+    {
+      PangoFontMap *map = pango_cairo_font_map_new_for_font_type (CAIRO_FONT_TYPE_FT);
+      if (map == NULL)
+        g_error ("The node parser needs the FreeType map for its bundled test fonts");
+      pango_cairo_font_map_set_default (PANGO_CAIRO_FONT_MAP (map));
+      g_object_unref (map);
+    }
+#endif
 
   if (argc < 2)
     {

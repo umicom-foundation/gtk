@@ -1,4 +1,18 @@
-/* buildertest.c
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: testsuite/gtk/builder.c
+ *
+ * PURPOSE:
+ *   Exercise GTK builder contracts, including explicit pane constraints.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Windows integration)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * buildertest.c
  * Copyright (C) 2006-2007 Async Open Source
  * Authors: Johan Dahlin
  *          Henrique Romano
@@ -2993,6 +3007,44 @@ test_picture (void)
   g_free (uri);
 }
 
+/* Exercise the same legacy child order as the wrapping and label reference
+ * layouts. Explicit constraints must survive attachment, while an omitted
+ * property must retain the default on both sides of the handle. */
+static void
+test_paned_shrink_constraints (void)
+{
+  const char *markup =
+    "<interface>"
+    "<object class='GtkPaned' id='positional'>"
+    "<property name='shrink-start-child'>false</property>"
+    "<property name='shrink-end-child'>false</property>"
+    "<child><object class='GtkLabel'/></child>"
+    "<child><object class='GtkLabel'/></child>"
+    "</object>"
+    "<object class='GtkPaned' id='named'>"
+    "<property name='shrink-start-child'>false</property>"
+    "<property name='shrink-end-child'>false</property>"
+    "<child type='start'><object class='GtkLabel'/></child>"
+    "<child type='end'><object class='GtkLabel'/></child>"
+    "</object>"
+    "<object class='GtkPaned' id='defaults'>"
+    "<child><object class='GtkLabel'/></child>"
+    "<child><object class='GtkLabel'/></child>"
+    "</object>"
+    "</interface>";
+  g_autoptr(GtkBuilder) builder = gtk_builder_new_from_string (markup, -1);
+  const char *ids[] = { "positional", "named", "defaults" };
+  for (guint i = 0; i < G_N_ELEMENTS (ids); i++)
+    {
+      GtkPaned *pane = GTK_PANED (gtk_builder_get_object (builder, ids[i]));
+      gboolean expected = g_str_equal (ids[i], "defaults");
+      g_assert_nonnull (gtk_paned_get_start_child (pane));
+      g_assert_nonnull (gtk_paned_get_end_child (pane));
+      g_assert_cmpint (gtk_paned_get_shrink_start_child (pane), ==, expected);
+      g_assert_cmpint (gtk_paned_get_shrink_end_child (pane), ==, expected);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -3043,6 +3095,7 @@ main (int argc, char **argv)
   g_test_add_func ("/Builder/Child Dispose Order", test_child_dispose_order);
   g_test_add_func ("/Builder/Buildable", test_buildable);
   g_test_add_func ("/Builder/Picture", test_picture);
+  g_test_add_func ("/Builder/PanedShrinkConstraints", test_paned_shrink_constraints);
 
   return g_test_run();
 }

@@ -1,4 +1,18 @@
-/* GTK - The GIMP Toolkit
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/gtkcheckbutton.c
+ *
+ * PURPOSE:
+ *   Track check button children added through GtkBuilder for correct cleanup.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Windows integration)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * GTK - The GIMP Toolkit
  * Copyright (C) 1995-1997 Peter Mattis, Spencer Kimball and Josh MacDonald
  *
  * This library is free software; you can redistribute it and/or
@@ -28,6 +42,7 @@
 
 #include "gtkactionhelperprivate.h"
 #include "gtkboxlayout.h"
+#include "gtkbuildable.h"
 #include "gtkbuiltiniconprivate.h"
 #include "gtkgestureclick.h"
 #include <glib/gi18n-lib.h>
@@ -153,13 +168,40 @@ enum {
 };
 
 static void gtk_check_button_actionable_iface_init (GtkActionableInterface *iface);
+static void gtk_check_button_buildable_iface_init (GtkBuildableIface *iface);
 
 static guint signals[LAST_SIGNAL] = { 0 };
 static GParamSpec *props[LAST_PROP] = { NULL, };
 
 G_DEFINE_TYPE_WITH_CODE (GtkCheckButton, gtk_check_button, GTK_TYPE_WIDGET,
                          G_ADD_PRIVATE (GtkCheckButton)
+                         G_IMPLEMENT_INTERFACE (GTK_TYPE_BUILDABLE, gtk_check_button_buildable_iface_init)
                          G_IMPLEMENT_INTERFACE (GTK_TYPE_ACTIONABLE, gtk_check_button_actionable_iface_init))
+
+/* A generic GtkWidget parent can attach a builder child without updating
+ * the check button's content pointer. Route unnamed content through the
+ * public setter so disposal, replacement and the child property agree.
+ * Keep controllers and typed builder objects on the parent implementation. */
+static GtkBuildableIface *check_button_parent_buildable;
+
+static void
+gtk_check_button_buildable_add_child (GtkBuildable *buildable,
+                                      GtkBuilder   *builder,
+                                      GObject      *child,
+                                      const char   *type)
+{
+  if (type == NULL && GTK_IS_WIDGET (child))
+    gtk_check_button_set_child (GTK_CHECK_BUTTON (buildable), GTK_WIDGET (child));
+  else
+    check_button_parent_buildable->add_child (buildable, builder, child, type);
+}
+
+static void
+gtk_check_button_buildable_iface_init (GtkBuildableIface *iface)
+{
+  check_button_parent_buildable = g_type_interface_peek_parent (iface);
+  iface->add_child = gtk_check_button_buildable_add_child;
+}
 
 static void
 gtk_check_button_dispose (GObject *object)

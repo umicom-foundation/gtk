@@ -1,17 +1,22 @@
 @import "reset-to-defaults.css";
 
+/* Keep the original alpha() declarations alongside the equivalent RGBA
+ * stops so this test covers background layering without deprecated syntax. */
 #button1 {
-    background-image: linear-gradient(alpha(red, 0.60),alpha(red,0.60)), linear-gradient(lime,lime);
+    /* background-image: linear-gradient(alpha(red, 0.60),alpha(red,0.60)), linear-gradient(lime,lime); */
+    background-image: linear-gradient(rgba(255, 0, 0, 0.60),rgba(255, 0, 0, 0.60)), linear-gradient(lime,lime);
 }
 
 #button2 {
     background-color: lime;
-    background-image: linear-gradient(alpha(red, 0.60),alpha(red,0.60)), linear-gradient(transparent,transparent);
+    /* background-image: linear-gradient(alpha(red, 0.60),alpha(red,0.60)), linear-gradient(transparent,transparent); */
+    background-image: linear-gradient(rgba(255, 0, 0, 0.60),rgba(255, 0, 0, 0.60)), linear-gradient(transparent,transparent);
 }
 
 #button3 {
     padding: 12px;
-    background-image: linear-gradient(alpha(red, 0.60),alpha(red,0.60)), linear-gradient(lime,lime);
+    /* background-image: linear-gradient(alpha(red, 0.60),alpha(red,0.60)), linear-gradient(lime,lime); */
+    background-image: linear-gradient(rgba(255, 0, 0, 0.60),rgba(255, 0, 0, 0.60)), linear-gradient(lime,lime);
     background-clip: content-box;
 }
 

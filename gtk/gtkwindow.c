@@ -1,4 +1,18 @@
-/* GTK - The GIMP Toolkit
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/gtkwindow.c
+ *
+ * PURPOSE:
+ *   Respect the opposite minimum when inverting size requests for wrapping content.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Windows integration)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * GTK - The GIMP Toolkit
  * Copyright (C) 1995-1997 Peter Mattis, Spencer Kimball and Josh MacDonald
  *
  * This library is free software; you can redistribute it and/or
@@ -4254,6 +4268,7 @@ gtk_window_compute_min_size (GtkWidget      *window,
 {
   double current_ratio = (double) current_width / current_height;
   int start_width, end_width, start_height, end_height;
+  int inverse_minimum;
 
   /*
    * We'd want to do
@@ -4272,11 +4287,19 @@ gtk_window_compute_min_size (GtkWidget      *window,
   gtk_widget_measure (window, OPPOSITE_ORIENTATION (orientation),
                       current_width, &end_height, NULL, NULL, NULL);
 
+  /* A size group with wrapping labels may report a smaller height at a
+   * concrete width than it reports when unconstrained. When searching in
+   * reverse, honour the same lower bound as gtk_widget_measure() before
+   * issuing the query. Keep the actual forward height for the caller. */
+  gtk_widget_measure (window, OPPOSITE_ORIENTATION (orientation), -1,
+                      &inverse_minimum, NULL, NULL, NULL);
+
   if (end_height == current_height)
     {
       /* The current height is the minimum height for this width.  Don't
        * run the search, just find the minimum width for this height. */
       *min_height = current_height;
+      current_height = MAX (current_height, inverse_minimum);
       gtk_widget_measure (window, orientation, current_height,
                           min_width, NULL, NULL, NULL);
       return;
@@ -4335,8 +4358,12 @@ gtk_window_compute_min_size (GtkWidget      *window,
       *min_width = end_width;
     }
   else
-    gtk_widget_measure (window, orientation, end_height,
-                        min_width, NULL, NULL, NULL);
+    {
+      /* The final inverse query observes the same measurement contract. */
+      end_height = MAX (end_height, inverse_minimum);
+      gtk_widget_measure (window, orientation, end_height,
+                          min_width, NULL, NULL, NULL);
+    }
 }
 
 static void

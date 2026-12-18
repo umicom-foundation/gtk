@@ -1,4 +1,18 @@
-/* GTK - The GIMP Toolkit
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: gtk/gtkfilefilter.c
+ *
+ * PURPOSE:
+ *   Apply native content type mapping consistently to MIME lists and single entries.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (Windows integration)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *
+ * GTK - The GIMP Toolkit
  * gtkfilefilter.c: Filters for selecting a file subset
  * Copyright (C) 2003, Red Hat, Inc.
  *
@@ -663,7 +677,23 @@ gtk_file_filter_add_mime_types (GtkFileFilter  *filter,
 
   rule = g_new (FilterRule, 1);
   rule->type = FILTER_RULE_MIME_TYPE;
+  /* A raw MIME list bypassed the platform mapping used by the singular
+   * API. Keep the old copy for comparison. On Windows an audio wildcard
+   * and file extensions have different native spellings. */
+#if 0
   rule->u.content_types = g_strdupv ((char **) mime_types);
+#endif
+  /* Keep a single ordered rule, even for a list. Skip unmapped entries
+   * without letting a NULL truncate later valid types. */
+  GPtrArray *types = g_ptr_array_new_with_free_func (g_free);
+  for (gsize i = 0; mime_types != NULL && mime_types[i] != NULL; i++)
+    {
+      char *type = g_content_type_from_mime_type (mime_types[i]);
+      if (type != NULL)
+        g_ptr_array_add (types, type);
+    }
+  g_ptr_array_add (types, NULL);
+  rule->u.content_types = (char **) g_ptr_array_free (types, FALSE);
 
   file_filter_add_attribute (filter, G_FILE_ATTRIBUTE_STANDARD_CONTENT_TYPE);
   file_filter_add_rule (filter, rule);

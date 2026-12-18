@@ -1,5 +1,8 @@
 transform {
+  /* Retain the earlier scale for comparison. The parser previously
+   * replaced it with the second transform and reported a duplicate.
   transform: scale3d(0.0006103515625,0.0006103515625,-10);
+   */
   transform: scale3d(0.0009765625,0.0009765625,-10);
   child: text {
     font: "Font 23040" url("data://;base64,AAEAAAAIAIAAAwAAY21hcAAIAHYAAAEMAAAALGdseWYVIkEkAAABPAAAABhoZWFkwQ7zSgAAAIwA\

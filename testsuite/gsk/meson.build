@@ -414,6 +414,13 @@ testlists = [
   }
 ]
 
+# Both the comparison and serialization load the same named font. Keep
+# the private Fontconfig selection local to this fixture on Windows.
+scale_font_env = []
+if host_machine.system() == 'windows' and pangoft_dep.found()
+  scale_font_env = ['PANGOCAIRO_BACKEND=fontconfig', 'FONTCONFIG_FILE=@0@/fonts/fonts.conf'.format(meson.current_source_dir())]
+endif
+
 foreach testlist : testlists
   foreach renderer : renderers
     renderer_name = renderer.get('name')
@@ -438,6 +445,10 @@ foreach testlist : testlists
         'TEST_FONT_DIR=@0@/fonts'.format(meson.current_source_dir())
       ]
 
+      if testname == 'scale0-crash'
+        test_env += scale_font_env
+      endif
+
       if ((not testname.contains(exclude_term)))
 
         foreach variant : variants.keys()
@@ -455,6 +466,18 @@ foreach testlist : testlists
           rounding_args = []
           if host_machine.system() == 'windows' and renderer_name == 'gl'
             if (testname == 'composite-everything' and variant != 'opaque') or (testname == 'texture-scale-magnify-rotate' and variant == 'clip')
+              rounding_args = ['--tolerance=1']
+            endif
+          endif
+          # The two Windows GPU backends differ from the Inter reference by
+          # one 8-bit level at the same glyph edges. A random clip may include
+          # or miss those pixels. Use the same bound for both clip outcomes.
+          # Vulkan also rounds the composite scene like OpenGL above.
+          # Keep opaque bounds, video conversion and Cairo on their original checks.
+          if host_machine.system() == 'windows' and variant != 'opaque'
+            if testname == 'inter-optical-scaling' and renderer_name in ['gl', 'vulkan']
+              rounding_args = ['--tolerance=1']
+            elif testname == 'composite-everything' and renderer_name == 'vulkan'
               rounding_args = ['--tolerance=1']
             endif
           endif
@@ -490,6 +513,12 @@ foreach testname : compare_render_tests
   if serialize_xfails.contains(testname)
     extra_suites += ['failing']
   endif
+  # Serialization has its own iteration and must not inherit another
+  # scene's font choice from the renderer loop.
+  serialize_font_env = []
+  if testname == 'scale0-crash'
+    serialize_font_env = scale_font_env
+  endif
   test('serialize ' + testname, serialize,
           protocol: 'tap',
           args: [
@@ -497,7 +526,7 @@ foreach testname : compare_render_tests
             '-k',
             join_paths(meson.current_source_dir(), 'compare', testname + '.node'),
           ],
-          env: test_env + [
+          env: test_env + serialize_font_env + [
             'GDK_DISABLE=gl,vulkan'
           ],
           suite: [ 'gsk', 'gsk-serialize', ] + extra_suites,

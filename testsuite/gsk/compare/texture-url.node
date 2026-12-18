@@ -17,3 +17,5 @@ texture {
 H4sIAAAAAAACCmNg+P+fYRQPGgwALacVM5ABAAA=\
 ");
 }
+/* The existing brace closes the memory value. Close its outer texture too. */
+}
