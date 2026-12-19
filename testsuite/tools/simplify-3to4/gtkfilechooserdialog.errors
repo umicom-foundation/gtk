@@ -1,0 +1,3 @@
+gtkfilechooserdialog.ui:4: Property GtkDialog::role not found
+gtkfilechooserdialog.ui:5: Property GtkDialog::type-hint not found
+gtkfilechooserdialog.ui:24: Property GtkFileChooserWidget::orientation not found

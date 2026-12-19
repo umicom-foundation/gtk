@@ -498,6 +498,24 @@ foreach testlist : testlists
             suite: suites + extra_suites,
             is_parallel: not demanding_tests.contains (testname),
           )
+
+          # Exercise both sides of the texel boundary on every Windows GPU
+          # run. The original random clip still varies. This second comparison
+          # requires exact pixels and writes its own images on failure.
+          if host_machine.system() == 'windows' and renderer_name in ['gl', 'vulkan'] and testname == 'texture-scale-magnify-rotate' and variant == 'clip'
+            test('compare ' + renderer_name + ' ' + testname + ' pixel-grid', compare_render,
+              protocol: 'tap',
+              args: [
+                '--tap', '-k', variants.get(variant),
+                '--output', join_paths(meson.current_build_dir(), 'compare', renderer_name + '-pixel-grid'),
+                join_paths(meson.current_source_dir(), 'compare', testname + '.node'),
+                join_paths(meson.current_source_dir(), 'compare', testname + '.png'),
+              ],
+              env: test_env + ['OVERRIDE_CLIP=0,3,8,5'],
+              suite: suites + extra_suites,
+              is_parallel: not demanding_tests.contains (testname),
+            )
+          endif
         endforeach
       endif
     endforeach

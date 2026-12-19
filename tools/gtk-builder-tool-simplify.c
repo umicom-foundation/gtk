@@ -1,3 +1,17 @@
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: tools/gtk-builder-tool-simplify.c
+ *
+ * PURPOSE:
+ *   Convert builder trees while keeping migrated properties on their GTK 4 owners.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation
+ *
+ * LICENCE:
+ * LGPL-2.1-or-later
+ *---------------------------------------------------------------------------*/
 /*  Copyright 2015 Red Hat, Inc.
  *
  * GTK is free software; you can redistribute it and/or modify it
@@ -773,6 +787,14 @@ property_has_been_removed (Element      *element,
   g_strdelimit (canonical_name, "_", '-');
 
   found = FALSE;
+  /* The dialog template fixes the position of its internal content box.
+   * Only the old packing direction on this internal slot is redundant. */
+  if (kind == PROP_KIND_PACKING &&
+      g_str_equal (class_name, "GtkDialog") &&
+      g_str_equal (canonical_name, "pack-type") &&
+      has_attribute (element->parent->parent, "internal-child", "content_area"))
+    found = TRUE;
+
   for (k = 0; k < G_N_ELEMENTS (props); k++)
     {
       if (strcmp (class_name, props[k].class) == 0 &&
@@ -877,6 +899,20 @@ maybe_rename_property (Element *element, MyParserData *data)
   g_free (canonical_name);
 }
 
+/* The old packing list is now a page's property list. Reattach every
+ * moved property before simplification looks up its type and default.
+ * Otherwise get_prop_kind() still sees the old packing node and rejects
+ * valid GtkStackPage, GtkAssistantPage and GtkNotebookPage fields. */
+static void
+adopt_page_properties (Element *page)
+{
+  for (GList *link = page->children; link; link = link->next)
+    {
+      Element *property = link->data;
+      property->parent = page;
+    }
+}
+
 static Element *
 rewrite_stack_child (Element *child, MyParserData *data)
 {
@@ -910,6 +946,7 @@ rewrite_stack_child (Element *child, MyParserData *data)
   new_object->children = packing->children;
   new_object->parent = child;
   packing->children = NULL;
+  adopt_page_properties (new_object);
 
   prop = g_new0 (Element, 1);
   prop->element_name = g_strdup ("property");
@@ -918,10 +955,16 @@ rewrite_stack_child (Element *child, MyParserData *data)
   prop->attribute_values = g_new0 (char *, 2);
   prop->attribute_values[0] = g_strdup ("child");
   prop->children = g_list_append (prop->children, object);
+  /* Keep nested widget lookups on the new child or tab property. */
+  if (object)
+    object->parent = prop;
   prop->parent = new_object;
   new_object->children = g_list_append (new_object->children, prop);
 
+  /* The detached packing wrapper no longer owns any properties. */
   g_list_free (child->children);
+  if (packing)
+    free_element (packing);
   child->children = g_list_append (NULL, new_object);
 
   return child;
@@ -977,6 +1020,7 @@ rewrite_assistant_child (Element *child, MyParserData *data)
   new_object->children = packing->children;
   new_object->parent = child;
   packing->children = NULL;
+  adopt_page_properties (new_object);
 
   prop = g_new0 (Element, 1);
   prop->element_name = g_strdup ("property");
@@ -985,10 +1029,16 @@ rewrite_assistant_child (Element *child, MyParserData *data)
   prop->attribute_values = g_new0 (char *, 2);
   prop->attribute_values[0] = g_strdup ("child");
   prop->children = g_list_append (prop->children, object);
+  /* Keep nested widget lookups on the new child or tab property. */
+  if (object)
+    object->parent = prop;
   prop->parent = new_object;
   new_object->children = g_list_append (new_object->children, prop);
 
+  /* The detached packing wrapper no longer owns any properties. */
   g_list_free (child->children);
+  if (packing)
+    free_element (packing);
   child->children = g_list_append (NULL, new_object);
 
   return child;
@@ -1064,6 +1114,7 @@ rewrite_notebook_page (Element *child, Element *tab, MyParserData *data)
     {
       new_object->children = packing->children;
       packing->children = NULL;
+      adopt_page_properties (new_object);
     }
 
   prop = g_new0 (Element, 1);
@@ -1073,6 +1124,9 @@ rewrite_notebook_page (Element *child, Element *tab, MyParserData *data)
   prop->attribute_values = g_new0 (char *, 2);
   prop->attribute_values[0] = g_strdup ("child");
   prop->children = g_list_append (prop->children, object);
+  /* Keep nested widget lookups on the new child or tab property. */
+  if (object)
+    object->parent = prop;
   prop->parent = new_object;
   new_object->children = g_list_append (new_object->children, prop);
 
@@ -1085,11 +1139,17 @@ rewrite_notebook_page (Element *child, Element *tab, MyParserData *data)
       prop->attribute_values = g_new0 (char *, 2);
       prop->attribute_values[0] = g_strdup ("tab");
       prop->children = g_list_append (prop->children, tab_obj);
+      /* Keep nested widget lookups on the new child or tab property. */
+      if (tab_obj)
+        tab_obj->parent = prop;
       prop->parent = new_object;
       new_object->children = g_list_append (new_object->children, prop);
     }
 
+  /* The detached packing wrapper no longer owns any properties. */
   g_list_free (child->children);
+  if (packing)
+    free_element (packing);
   child->children = g_list_append (NULL, new_object);
 
   return child;
@@ -1418,6 +1478,70 @@ rewrite_start_center_end_children (Element      *element,
     replace_child_by_property (element, end_child, "end-widget", data);
 }
 
+/* GtkDialog now supplies two internal GtkBox objects. Give the action
+ * area its actual type before looking up properties such as "name".
+ * The box margins replace uniform spacing inside the old container.
+ * Leave explicit margins, bindings and unknown layout styles for review. */
+static void
+rewrite_dialog_box (Element  *box,
+                    gboolean  actions)
+{
+  gboolean margin = FALSE;
+  gboolean alignment = FALSE;
+
+  if (!g_str_equal (box->element_name, "object"))
+    return;
+
+  if (actions && has_attribute (box, "class", "GtkButtonBox"))
+    set_attribute_value (box, "class", "GtkBox");
+  if (!has_attribute (box, "class", "GtkBox"))
+    return;
+
+  for (GList *link = box->children; link; link = link->next)
+    {
+      Element *prop = link->data;
+      const char *name = get_attribute_value (prop, "name");
+      if (name && g_str_has_prefix (name, "margin"))
+        margin = TRUE;
+      if (g_strcmp0 (name, "halign") == 0)
+        alignment = TRUE;
+    }
+
+  for (GList *link = box->children; link; link = link->next)
+    {
+      Element *prop = link->data;
+      if (!g_str_equal (prop->element_name, "property") ||
+          !prop->data || prop->children ||
+          /* The value getter returns an empty string even when absent.
+           * Retain the old check for review. Test actual attribute presence
+           * so unbound literals can be converted. */
+#if 0
+          get_attribute_value (prop, "bind-source") ||
+          get_attribute_value (prop, "bind_source"))
+#else
+          has_attribute (prop, "bind-source", NULL) ||
+          has_attribute (prop, "bind_source", NULL))
+#endif
+        continue;
+
+      /* The ordinary GTK 3 margin conversion expands all four sides. */
+      if (!margin && (has_attribute (prop, "name", "border-width") ||
+                      has_attribute (prop, "name", "border_width")))
+        {
+          set_attribute_value (prop, "name", "margin");
+          margin = TRUE;
+        }
+      else if (actions && !alignment &&
+               (has_attribute (prop, "name", "layout-style") ||
+                has_attribute (prop, "name", "layout_style")) &&
+               (g_str_equal (prop->data, "start") || g_str_equal (prop->data, "end")))
+        {
+          set_attribute_value (prop, "name", "halign");
+          alignment = TRUE;
+        }
+    }
+}
+
 static void
 rewrite_dialog (Element *element,
                MyParserData *data)
@@ -1460,6 +1584,9 @@ rewrite_dialog (Element *element,
     return;
 
   set_attribute_value (content_area, "internal-child", "content_area");
+  rewrite_dialog_box (vbox, FALSE);
+  for (l = action_area->children; l; l = l->next)
+    rewrite_dialog_box (l->data, TRUE);
   vbox->children = g_list_remove (vbox->children, action_area);
   action_area->parent = element;
   element->children = g_list_append (element->children, action_area);

@@ -1253,6 +1253,42 @@ gtk_paned_get_preferred_size_for_opposite_orientation (GtkWidget      *widget,
       gtk_widget_measure (paned->start_child, paned->orientation, -1, &start_child_req, NULL, NULL, NULL);
       gtk_widget_measure (paned->end_child, paned->orientation, -1, &end_child_req, NULL, NULL, NULL);
 
+      /* Allocation below uses the actual cross dimension when it measures
+       * both children. Using their unconstrained lengths here instead can
+       * pin a non-resizing label to one word even when the whole line fits.
+       * Probe the smallest shared cross dimension first. This also handles
+       * the inverse query for two vertically stacked wrapping labels.
+       *
+       * Use only child requests, never re-enter the pane's own size cache.
+       * Keep the original split when that lower bound is infeasible or
+       * both sides allow clipping. The divider still owns the final split. */
+      if ((!paned->shrink_start_child || !paned->shrink_end_child) &&
+          size >= for_handle &&
+          gtk_paned_get_request_mode (widget) != GTK_SIZE_REQUEST_CONSTANT_SIZE)
+        {
+          GtkOrientation cross = OPPOSITE_ORIENTATION (paned->orientation);
+          int start_cross, end_cross, handle_cross, common;
+          int start_at_common, end_at_common;
+
+          gtk_widget_measure (paned->start_child, cross, -1, &start_cross, NULL, NULL, NULL);
+          gtk_widget_measure (paned->end_child, cross, -1, &end_cross, NULL, NULL, NULL);
+          gtk_widget_measure (paned->handle_widget, cross, -1, &handle_cross, NULL, NULL, NULL);
+          common = MAX (handle_cross, MAX (start_cross, end_cross));
+          gtk_widget_measure (paned->start_child, paned->orientation, common,
+                              &start_at_common, NULL, NULL, NULL);
+          gtk_widget_measure (paned->end_child, paned->orientation, common,
+                              &end_at_common, NULL, NULL, NULL);
+
+          /* Widen before summing. Explicit minimums may approach G_MAXINT.
+           * A shrinkable sibling can cede space to the constrained side. */
+          if ((gint64) (paned->shrink_start_child ? 0 : start_at_common) +
+              (paned->shrink_end_child ? 0 : end_at_common) <= size - for_handle)
+            {
+              start_child_req = start_at_common;
+              end_child_req = end_at_common;
+            }
+        }
+
       gtk_paned_compute_position (paned,
                                   size - for_handle, start_child_req, end_child_req,
                                   NULL, NULL, &for_start_child);

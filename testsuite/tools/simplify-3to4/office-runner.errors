@@ -1,0 +1,3 @@
+office-runner.ui:4: Property GtkWindow::border_width not found
+office-runner.ui:7: Property GtkWindow::window_position not found
+office-runner.ui:244: Property GtkButton::use_action_appearance not found

@@ -1465,13 +1465,19 @@ gsk_gpu_node_processor_add_texture_scale_node (GskGpuRenderPass *self,
   scaling_filter = gsk_texture_scale_node_get_filter (node);
   sampler = gsk_gpu_sampler_for_scaling_filter (scaling_filter),
   need_mipmap = scaling_filter == GSK_SCALING_FILTER_TRILINEAR;
+  /* The old lookup acquired image and color-state references even for an
+   * empty snapped rectangle. Keep it here for review and acquire below,
+   * once there is a drawable area. */
+#if 0
   image = gsk_gpu_lookup_texture (self->frame, self->ccs, texture, need_mipmap, &image_cs);
+#endif
   if (!gsk_gpu_render_pass_snap_rect (self,
                                       &node->bounds,
                                       gsk_texture_scale_node_get_snap (node),
                                       &bounds))
     return;
 
+  image = gsk_gpu_lookup_texture (self->frame, self->ccs, texture, need_mipmap, &image_cs);
   need_offscreen = image == NULL ||
                    self->modelview != NULL ||
                    self->scale.width != 1 ||
@@ -1481,9 +1487,20 @@ gsk_gpu_node_processor_add_texture_scale_node (GskGpuRenderPass *self,
     {
       GskGpuImage *offscreen;
       graphene_rect_t clip_bounds;
+      cairo_rectangle_int_t device_clip;
+      GskGpuSampler composite_sampler = GSK_GPU_SAMPLER_DEFAULT;
 
       if (!gsk_gpu_render_pass_get_clip_bounds (self, &clip_bounds))
-        return;
+        {
+          /* An empty clip ends this pass before the offscreen takes over.
+           * Balance a successful lookup just as for the grid checks below. */
+          if (image)
+            {
+              gdk_color_state_unref (image_cs);
+              g_object_unref (image);
+            }
+          return;
+        }
 
       /* first round to pixel boundaries, so we make sure the full pixels are covered */
       if (!gsk_rect_snap_to_grid_grow (&clip_bounds, &self->scale, &self->offset, &clip_bounds))
@@ -1535,10 +1552,35 @@ gsk_gpu_node_processor_add_texture_scale_node (GskGpuRenderPass *self,
           gdk_color_state_unref (image_cs);
           g_object_unref (image);
         }
+      /* An allocation failure cannot supply a texture for the final pass. */
+      if (offscreen == NULL)
+        return;
+
+      /* Nearest scaling has already chosen each texel in the offscreen.
+       * With a pixel-aligned quarter turn or reflection, each of those
+       * texels covers exactly one device pixel. A second linear sample
+       * can mix in a neighbouring color when a large quad is clipped to
+       * a small viewport. Keep linear filtering for fractional placement,
+       * rescaling, arbitrary rotations and images that require conversion. */
+      if (sampler == GSK_GPU_SAMPLER_NEAREST &&
+          self->scale.width == 1 && self->scale.height == 1 &&
+          clip_bounds.size.width == gsk_gpu_image_get_width (offscreen) &&
+          clip_bounds.size.height == gsk_gpu_image_get_height (offscreen) &&
+          gsk_gpu_render_pass_user_to_device_exact (self, &clip_bounds, &device_clip) &&
+          gsk_gpu_image_supports_sampler (offscreen, GSK_GPU_SAMPLER_NEAREST))
+        composite_sampler = GSK_GPU_SAMPLER_NEAREST;
+
       gsk_gpu_node_processor_image_op (self,
                                        offscreen,
                                        self->ccs,
+                                       /* The former unconditional linear pass is kept
+                                        * for review. The selection above retains it
+                                        * whenever the pixel grids do not coincide. */
+#if 0
                                        GSK_GPU_SAMPLER_DEFAULT,
+#else
+                                       composite_sampler,
+#endif
                                        &bounds,
                                        &clip_bounds);
 

@@ -3045,6 +3045,41 @@ test_paned_shrink_constraints (void)
     }
 }
 
+/* Use the active font to determine the widths. The same pane must
+ * admit a one-line label at its natural width and recover a narrow
+ * width when two stacked labels have enough room to wrap. */
+static void
+test_paned_wrapped_requests (void)
+{
+  for (int vertical = 0; vertical <= 1; vertical++)
+    {
+      GtkWidget *pane = gtk_paned_new (vertical ? GTK_ORIENTATION_VERTICAL
+                                                : GTK_ORIENTATION_HORIZONTAL);
+      GtkWidget *first = gtk_label_new ("ABCDE ABCD");
+      GtkWidget *last = gtk_label_new ("ABCDE ABCD");
+      int narrow, wide, minimum, required, reverse;
+
+      g_object_ref_sink (pane);
+      gtk_label_set_wrap (GTK_LABEL (first), TRUE);
+      gtk_label_set_wrap (GTK_LABEL (last), TRUE);
+      gtk_paned_set_start_child (GTK_PANED (pane), first);
+      gtk_paned_set_end_child (GTK_PANED (pane), last);
+      gtk_paned_set_resize_start_child (GTK_PANED (pane), FALSE);
+      gtk_paned_set_resize_end_child (GTK_PANED (pane), TRUE);
+      gtk_paned_set_shrink_start_child (GTK_PANED (pane), FALSE);
+      gtk_paned_set_shrink_end_child (GTK_PANED (pane), FALSE);
+
+      gtk_widget_measure (pane, GTK_ORIENTATION_HORIZONTAL, -1, &narrow, &wide, NULL, NULL);
+      gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, -1, &minimum, NULL, NULL, NULL);
+      gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, wide, &required, NULL, NULL, NULL);
+      g_assert_cmpint (required, ==, minimum);
+      gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, narrow, &required, NULL, NULL, NULL);
+      gtk_widget_measure (pane, GTK_ORIENTATION_HORIZONTAL, required, &reverse, NULL, NULL, NULL);
+      g_assert_cmpint (reverse, ==, narrow);
+      g_object_unref (pane);
+    }
+}
+
 int
 main (int argc, char **argv)
 {
@@ -3096,6 +3131,7 @@ main (int argc, char **argv)
   g_test_add_func ("/Builder/Buildable", test_buildable);
   g_test_add_func ("/Builder/Picture", test_picture);
   g_test_add_func ("/Builder/PanedShrinkConstraints", test_paned_shrink_constraints);
+  g_test_add_func ("/Builder/PanedWrappedRequests", test_paned_wrapped_requests);
 
   return g_test_run();
 }

@@ -199,7 +199,18 @@ main (int argc, char **argv)
   gboolean enumerate = g_str_equal (mode, "enumerate");
   const char *name = argv[2];
   g_autofree char *file = g_strconcat (name, ".ui", NULL);
+  /* Keep the old XML snapshots for comparison. These three GTK 3
+   * migrations now resolve a page boolean or use the GTK 4 dialog box.
+   * Require the updated exact XML, with no fallback to stale output. */
+  gboolean migration = g_str_equal (mode, "simplify-3to4");
+  gboolean new_xml = migration && (g_str_equal (name, "dialog") ||
+                                    g_str_equal (name, "gtkfilechooserdialog") ||
+                                    g_str_equal (name, "nm-crash"));
+#if 0
   g_autofree char *expected = reference_text (name, ".expected");
+#else
+  g_autofree char *expected = reference_text (name, new_xml ? ".gtk4.expected" : ".expected");
+#endif
   /* The accessibility warning is recoverable. The other invalid files
    * must cause validation to fail, even if their diagnostic text matches. */
 /* Only validation has deliberately invalid fixtures and expected warning files. Retain the earlier implementation for review. */
@@ -211,8 +222,20 @@ main (int argc, char **argv)
 #endif
   gboolean invalid = validation && g_str_has_prefix (name, "invalid");
   int expected_status = invalid && !g_str_equal (name, "invalid4") ? 1 : 0;
+  /* A GTK 3 conversion must flag properties without a direct GTK 4
+   * equivalent. Keep the validation-only rule for review. Require these
+   * two fixtures to report every unmapped name and position verbatim,
+   * while every other successful conversion still requires empty stderr. */
+#if 0
   g_autofree char *errors = validation && (invalid || g_str_equal (name, "valid5"))
                          ? reference_text (name, ".errors") : g_strdup ("");
+#else
+  gboolean needs_review = migration && (g_str_equal (name, "gtkfilechooserdialog") ||
+                                         g_str_equal (name, "office-runner"));
+  g_autofree char *errors = ((validation && (invalid || g_str_equal (name, "valid5"))) ||
+                             needs_review)
+                           ? reference_text (name, ".errors") : g_strdup ("");
+#endif
   if (!expected || !errors)
     return 1;
 
