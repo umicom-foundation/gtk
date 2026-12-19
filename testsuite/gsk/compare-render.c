@@ -1,3 +1,18 @@
+/*-----------------------------------------------------------------------------
+ * Umicom GTK
+ * File: testsuite/gsk/compare-render.c
+ *
+ * PURPOSE:
+ *   Compare rendered scenes and verify memory textures on fallback builds.
+ *
+ * AUTHOR AND ORGANISATION:
+ * Sammy Hegab
+ * Umicom Foundation (fallback checks for the GTK comparison runner)
+ *
+ * LICENCE:
+ * LGPL-2.0-or-later
+ *---------------------------------------------------------------------------*/
+
 #include "config.h"
 #include <string.h>
 #include <glib/gstdio.h>
@@ -172,6 +187,90 @@ deserialize_error_func (const GskParseLocation *start,
   g_string_free (string, TRUE);
 }
 
+#ifndef HAVE_DMABUF
+/* The input describes DMA-BUF textures even on a host without that API.
+ * For these four scenes the CPU-backed texture is part of what we test.
+ * Recognise the exact parser diagnostic only while loading one such scene.
+ * All other diagnostics still go through the original handler above. */
+static void
+check_fallback_message (const GskParseLocation *start,
+                        const GskParseLocation *end,
+                        const GError           *error,
+                        gpointer                user_data)
+{
+  guint *notices = user_data;
+
+  if (g_error_matches (error, GTK_CSS_PARSER_WARNING, GTK_CSS_PARSER_WARNING_UNIMPLEMENTED) &&
+      g_str_equal (error->message, "No dmabuf support available. Using fallback."))
+    {
+      (*notices)++;
+      return;
+    }
+
+  deserialize_error_func (start, end, error, NULL);
+}
+
+/* A parser can recover from bad input by creating a placeholder. Verify the
+ * actual texture class and dimensions before the usual pixel comparison.
+ * The node owns the borrowed texture for the duration of this check. */
+static void
+check_memory_texture (GskRenderNode *node,
+                      int            width,
+                      int            height)
+{
+  GdkTexture *texture;
+
+  g_assert_cmpint (gsk_render_node_get_node_type (node), ==, GSK_TEXTURE_NODE);
+  texture = gsk_texture_node_get_texture (node);
+  g_assert_true (G_TYPE_CHECK_INSTANCE_TYPE (texture, GDK_TYPE_MEMORY_TEXTURE));
+  g_assert_cmpint (gdk_texture_get_width (texture), ==, width);
+  g_assert_cmpint (gdk_texture_get_height (texture), ==, height);
+}
+
+/* The mipmap case contains one small texture. Each matrix contains 32
+ * separate colour samples under a single colour transform. Require every
+ * expected notice and texture, including for a later opaque-region skip. */
+static GskRenderNode *
+load_comparison_scene (GBytes     *bytes,
+                       const char *node_file)
+{
+  char *name = g_path_get_basename (node_file);
+  gboolean mipmap = g_str_equal (name, "dmabuf-mipmap.node");
+  gboolean matrix = g_str_equal (name, "yuv-matrix-dmabuf-nv12.node") ||
+                    g_str_equal (name, "yuv-matrix-dmabuf-rgba.node") ||
+                    g_str_equal (name, "yuv-matrix-dmabuf-yuyv.node");
+  guint notices = 0;
+  GskRenderNode *node;
+
+  g_free (name);
+  if (!mipmap && !matrix)
+    return gsk_render_node_deserialize (bytes, deserialize_error_func, NULL);
+
+  node = gsk_render_node_deserialize (bytes, check_fallback_message, &notices);
+  g_assert_nonnull (node);
+  if (mipmap)
+    {
+      g_assert_cmpuint (notices, ==, 1);
+      check_memory_texture (node, 4, 4);
+    }
+  else
+    {
+      GskRenderNode *samples;
+
+      g_assert_cmpint (gsk_render_node_get_node_type (node), ==, GSK_COLOR_MATRIX_NODE);
+      samples = gsk_color_matrix_node_get_child (node);
+      g_assert_cmpint (gsk_render_node_get_node_type (samples), ==, GSK_CONTAINER_NODE);
+      g_assert_cmpuint (gsk_container_node_get_n_children (samples), ==, 32);
+      g_assert_cmpuint (notices, ==, 32);
+      for (guint i = 0; i < notices; i++)
+        check_memory_texture (gsk_container_node_get_child (samples, i), 256, 64);
+    }
+
+  g_test_message ("Verified %u memory texture(s) on a build without DMA-BUF", notices);
+  return node;
+}
+#endif
+
 static GskRenderNode *
 load_node_file (const char *node_file)
 {
@@ -189,7 +288,13 @@ load_node_file (const char *node_file)
     }
 
   bytes = g_bytes_new_take (contents, len);
+  /* Native DMA-BUF builds use the original parser path. On other builds
+   * also check that the expected fallback produced every texture. */
+#ifndef HAVE_DMABUF
+  node = load_comparison_scene (bytes, node_file);
+#else
   node = gsk_render_node_deserialize (bytes, deserialize_error_func, NULL);
+#endif
   g_bytes_unref (bytes);
 
   g_assert_no_error (error);
