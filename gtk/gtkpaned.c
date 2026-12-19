@@ -1228,6 +1228,18 @@ gtk_paned_get_preferred_size_for_orientation (GtkWidget      *widget,
     }
 }
 
+/* A divider with a fixed start and a growing end leaves extra space on
+ * the end side. Its start child can wrap at the requested position, even
+ * if the entire pane is wide enough to show the text on a single line.
+ * Automatic splits and proportional dividers still use the shared probe. */
+static gboolean
+gtk_paned_has_fixed_start (GtkPaned *paned)
+{
+  return paned->position_set &&
+         !paned->resize_start_child && paned->resize_end_child &&
+         !paned->shrink_start_child;
+}
+
 static void
 gtk_paned_get_preferred_size_for_opposite_orientation (GtkWidget      *widget,
                                                        int             size,
@@ -1262,7 +1274,14 @@ gtk_paned_get_preferred_size_for_opposite_orientation (GtkWidget      *widget,
        * Use only child requests, never re-enter the pane's own size cache.
        * Keep the original split when that lower bound is infeasible or
        * both sides allow clipping. The divider still owns the final split. */
+      /* The old probe raised the start minimum before the requested
+       * position could be clamped. Keep its original admission rule here
+       * for review. A fixed divider must use the child's wrapping minimum. */
+#if 0
       if ((!paned->shrink_start_child || !paned->shrink_end_child) &&
+#endif
+      if (!gtk_paned_has_fixed_start (paned) &&
+          (!paned->shrink_start_child || !paned->shrink_end_child) &&
           size >= for_handle &&
           gtk_paned_get_request_mode (widget) != GTK_SIZE_REQUEST_CONSTANT_SIZE)
         {
@@ -1305,6 +1324,22 @@ gtk_paned_get_preferred_size_for_opposite_orientation (GtkWidget      *widget,
       for_start_child = size;
       for_end_child = size;
       for_handle = -1;
+
+      /* The unconstrained cross request is also the lower bound for
+       * inverse size queries. Measure the fixed child at the same clamped
+       * length used for a wide allocation. Otherwise the cache advertises
+       * one line here and two lines for the same divider at a larger width.
+       * A lone child owns the whole pane, so no divider applies to it. */
+      if (size < 0 && gtk_paned_has_fixed_start (paned) &&
+          paned->start_child && gtk_widget_get_visible (paned->start_child) &&
+          paned->end_child && gtk_widget_get_visible (paned->end_child))
+        {
+          int start_min;
+
+          gtk_widget_measure (paned->start_child, paned->orientation, -1,
+                              &start_min, NULL, NULL, NULL);
+          for_start_child = MAX (start_min, paned->start_child_size);
+        }
     }
 
   *minimum = *natural = 0;
@@ -1739,6 +1774,8 @@ gtk_paned_set_resize_start_child (GtkPaned *paned,
     return;
 
   paned->resize_start_child = resize;
+  /* Changing the split policy can change both children's size requests. */
+  gtk_widget_queue_resize (GTK_WIDGET (paned));
 
   g_object_notify_by_pspec (G_OBJECT (paned), paned_props[PROP_RESIZE_START_CHILD]);
 }
@@ -1776,6 +1813,8 @@ gtk_paned_set_shrink_start_child (GtkPaned *paned,
     return;
 
   paned->shrink_start_child = shrink;
+  /* Changing the split policy can change both children's size requests. */
+  gtk_widget_queue_resize (GTK_WIDGET (paned));
 
   g_object_notify_by_pspec (G_OBJECT (paned), paned_props[PROP_SHRINK_START_CHILD]);
 }
@@ -1859,6 +1898,8 @@ gtk_paned_set_resize_end_child (GtkPaned *paned,
     return;
 
   paned->resize_end_child = resize;
+  /* Changing the split policy can change both children's size requests. */
+  gtk_widget_queue_resize (GTK_WIDGET (paned));
 
   g_object_notify_by_pspec (G_OBJECT (paned), paned_props[PROP_RESIZE_END_CHILD]);
 }
@@ -1896,6 +1937,8 @@ gtk_paned_set_shrink_end_child (GtkPaned *paned,
     return;
 
   paned->shrink_end_child = shrink;
+  /* Changing the split policy can change both children's size requests. */
+  gtk_widget_queue_resize (GTK_WIDGET (paned));
 
   g_object_notify_by_pspec (G_OBJECT (paned), paned_props[PROP_SHRINK_END_CHILD]);
 }
@@ -1945,6 +1988,15 @@ gtk_paned_set_position (GtkPaned *paned,
                         int       position)
 {
   g_return_if_fail (GTK_IS_PANED (paned));
+
+  /* A changed or cleared fixed divider changes the measured height of
+   * wrapping content. Invalidate the cached requests even when switching
+   * from automatic placement to an explicit position of the same value. */
+  if (!paned->resize_start_child && paned->resize_end_child &&
+      !paned->shrink_start_child &&
+      (paned->position_set != (position >= 0) ||
+       (position >= 0 && paned->start_child_size != position)))
+    gtk_widget_queue_resize (GTK_WIDGET (paned));
 
   g_object_freeze_notify (G_OBJECT (paned));
 

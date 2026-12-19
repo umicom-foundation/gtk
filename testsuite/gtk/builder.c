@@ -3045,6 +3045,55 @@ test_paned_shrink_constraints (void)
     }
 }
 
+/* Model a divider fixed at the smallest legal start position. Use actual
+ * font measurements so the test works with different scales and themes.
+ * The label must still wrap in a wide pane until the divider is released. */
+static void
+test_paned_fixed_start_wrap (void)
+{
+  GtkWidget *pane = gtk_paned_new (GTK_ORIENTATION_HORIZONTAL);
+  GtkWidget *first = gtk_label_new ("Hello World");
+  GtkWidget *last = gtk_box_new (GTK_ORIENTATION_VERTICAL, 0);
+  int narrow, wide, single, wrapped, available, base, actual, reverse;
+
+  g_object_ref_sink (pane);
+  gtk_label_set_wrap (GTK_LABEL (first), TRUE);
+  gtk_paned_set_start_child (GTK_PANED (pane), first);
+  gtk_paned_set_end_child (GTK_PANED (pane), last);
+  gtk_paned_set_resize_start_child (GTK_PANED (pane), FALSE);
+  gtk_paned_set_resize_end_child (GTK_PANED (pane), TRUE);
+  gtk_paned_set_shrink_start_child (GTK_PANED (pane), FALSE);
+
+  gtk_widget_measure (first, GTK_ORIENTATION_HORIZONTAL, -1, &narrow, &wide, NULL, NULL);
+  gtk_widget_measure (first, GTK_ORIENTATION_VERTICAL, narrow, &wrapped, NULL, NULL, NULL);
+  gtk_widget_measure (first, GTK_ORIENTATION_VERTICAL, wide, &single, NULL, NULL, NULL);
+  g_assert_cmpint (wrapped, >, single);
+  gtk_widget_measure (pane, GTK_ORIENTATION_HORIZONTAL, -1, NULL, &available, NULL, NULL);
+  gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, available, &actual, NULL, NULL, NULL);
+  g_assert_cmpint (actual, ==, single);
+
+  /* Changing only position-set must invalidate a previous automatic result. */
+  gtk_paned_set_position (GTK_PANED (pane), 0);
+  gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, -1, &base, NULL, NULL, NULL);
+  gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, available, &actual, NULL, NULL, NULL);
+  g_assert_cmpint (base, ==, wrapped);
+  g_assert_cmpint (actual, ==, wrapped);
+  gtk_widget_measure (pane, GTK_ORIENTATION_HORIZONTAL, actual, &reverse, NULL, NULL, NULL);
+  g_assert_cmpint (reverse, <=, available);
+
+  /* A deliberate move and a return to automatic sizing both remeasure. */
+  gtk_paned_set_position (GTK_PANED (pane), wide);
+  gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, available, &actual, NULL, NULL, NULL);
+  g_assert_cmpint (actual, ==, single);
+  gtk_paned_set_position (GTK_PANED (pane), 0);
+  gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, available, &actual, NULL, NULL, NULL);
+  g_assert_cmpint (actual, ==, wrapped);
+  gtk_paned_set_position (GTK_PANED (pane), -1);
+  gtk_widget_measure (pane, GTK_ORIENTATION_VERTICAL, available, &actual, NULL, NULL, NULL);
+  g_assert_cmpint (actual, ==, single);
+  g_object_unref (pane);
+}
+
 /* Use the active font to determine the widths. The same pane must
  * admit a one-line label at its natural width and recover a narrow
  * width when two stacked labels have enough room to wrap. */
@@ -3132,6 +3181,7 @@ main (int argc, char **argv)
   g_test_add_func ("/Builder/Picture", test_picture);
   g_test_add_func ("/Builder/PanedShrinkConstraints", test_paned_shrink_constraints);
   g_test_add_func ("/Builder/PanedWrappedRequests", test_paned_wrapped_requests);
+  g_test_add_func ("/Builder/PanedFixedStartWrap", test_paned_fixed_start_wrap);
 
   return g_test_run();
 }
