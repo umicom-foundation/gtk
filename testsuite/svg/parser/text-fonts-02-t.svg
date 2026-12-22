@@ -11,7 +11,7 @@
   <!--=  See http://www.w3.org/Consortium/Legal/.                          =-->
   <!--======================================================================-->
   <d:SVGTestCase xmlns:d="http://www.w3.org/2000/02/svg/testsuite/description/"
-    template-version="1.4" reviewer="SVGWG" author="Chris lilley" status="accepted"
+    template-version="1.4" reviewer="SVGWG" author="Adam lilley" status="accepted"
     version="$Revision: 1.5 $" testname="$RCSfile: text-fonts-02-t.svg,v $">
     <d:testDescription xmlns="http://www.w3.org/1999/xhtml" href="http://www.w3.org/TR/SVG11/text.html#FontPropertiesUsedBySVG">
       <p>

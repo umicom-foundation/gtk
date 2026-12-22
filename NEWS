@@ -1807,7 +1807,7 @@ Overview of Changes in 4.21.1, 29-10-2025
   - !9080 tools: Cosmetics (Matthias Clasen)
   - !9081 svg: Small cleanup (Matthias Clasen)
   - !9082 Make it possible to test rendering errors (Matthias Clasen)
-  - !9084 docs: Remove gtk4-icon-browser from Tools and Demos (Chris Mayo)
+  - !9084 docs: Remove gtk4-icon-browser from Tools and Demos (Adam Mayo)
   - !9088 Rename GradientUnits to CoordUnits
   - !9089 Only build CUPS backend when enabled (Dan Yeaw)
   - !9090 node-editor: syntax-hilight comments
@@ -1986,8 +1986,8 @@ Overview of Changes in 4.20.1, 08-09-2025
   - !8896 Make GTK_THEME work as before (Matthias Clasen)
   - !8897 columnview: Fix arrow navigation in a nested widget inside a cell
     (Lukáš Tyrychtr)
-  - !8898 docs: Fix invalid picture elements (Chris Mayo)
-  - !8899 docs: Fix Image.set_pixel_size reference to set_icon_size (Chris Mayo)
+  - !8898 docs: Fix invalid picture elements (Adam Mayo)
+  - !8899 docs: Fix Image.set_pixel_size reference to set_icon_size (Adam Mayo)
   - !8900 offload: Do not try to raise subsurface above itself (Robert Mader)
   - !8902 Try harder to fix caret visibility in entries (Matthias Clasen)
   - !8904 various small fixes (Benjamin Otte)
@@ -2007,7 +2007,7 @@ Overview of Changes in 4.20.1, 08-09-2025
   - !8920 demos: Improve the image filtering demo (Matthias Clasen)
   - !8921 demos: Memory leak fixes (Matthias Clasen)
   - !8922 Adapt to deprecations (Matthias Clasen)
-  - !8924 docs: Fix broken links (Chris Mayo)
+  - !8924 docs: Fix broken links (Adam Mayo)
   - !8926 scrolledwindow: Improve behavior if nested in other scrollables
     (Carlos Garnacho)
 
@@ -5055,7 +5055,7 @@ Overview of Changes in 4.12.0, 05-08-2023
  Bruce Cowan
  Calvin Walton
  Cam Cook
- Chris Mayo
+ Adam Mayo
  Christian Hergert
  Christopher Davis
  Chun-wei Fan

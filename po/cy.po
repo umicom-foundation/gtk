@@ -6267,7 +6267,7 @@ msgstr ""
 #~ msgstr "Bylchu Pen"
 
 #~ msgid "The padding to insert at the top of the widget."
-#~ msgstr "Y bylchu i fewnosod ar ben y teclyn."
+#~ msgstr "Y bylchu i fewnosod ar Yaseeny teclyn."
 
 #~ msgid "Bottom Padding"
 #~ msgstr "Bylchu Gwaelod"
